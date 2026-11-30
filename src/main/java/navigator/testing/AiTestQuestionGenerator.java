@@ -15,12 +15,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Генерация и строгая валидация тестовых вопросов через GigaChat.
- * По ТЗ: одна повторная попытка при ошибке или нехватке валидных записей.
+ * Генерация и валидация тестовых вопросов через GigaChat.
  */
 public class AiTestQuestionGenerator {
 
-    private static final int MAX_ATTEMPTS = 2;
+    private static final int MAX_ATTEMPTS_PER_LEVEL = 3;
 
     private final GigaChatClient gigaChatClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -60,60 +59,73 @@ public class AiTestQuestionGenerator {
 
         List<TestQuestion> accepted = new ArrayList<>();
 
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS && !remaining.isEmpty(); attempt++) {
-            try {
-                String raw = gigaChatClient.generateTestQuestions(
-                        skillName, roleName, grade, remaining, knownTexts
-                );
-                List<TestQuestion> batch = parseAndValidate(skillId, raw, remaining, seenQuestions);
-                for (TestQuestion q : batch) {
-                    accepted.add(q);
-                    knownTexts.add(q.question());
-                    int left = remaining.getOrDefault(q.level(), 0) - 1;
-                    if (left <= 0) {
-                        remaining.remove(q.level());
-                    } else {
-                        remaining.put(q.level(), left);
+        for (Map.Entry<Integer, Integer> entry : remaining.entrySet()) {
+            int targetLevel = entry.getKey();
+            int stillNeeded = entry.getValue();
+            String lastError = null;
+
+            for (int attempt = 1; attempt <= MAX_ATTEMPTS_PER_LEVEL && stillNeeded > 0; attempt++) {
+                try {
+                    String raw = gigaChatClient.generateTestQuestions(
+                            skillName,
+                            roleName,
+                            grade,
+                            Map.of(targetLevel, stillNeeded),
+                            knownTexts
+                    );
+                    List<TestQuestion> batch = parseAndValidate(
+                            skillId, skillName, raw, targetLevel, stillNeeded, seenQuestions
+                    );
+                    if (batch.isEmpty()) {
+                        lastError = "ответ не прошёл валидацию JSON";
                     }
+                    for (TestQuestion q : batch) {
+                        accepted.add(q);
+                        knownTexts.add(q.question());
+                        stillNeeded--;
+                    }
+                } catch (IOException | RuntimeException e) {
+                    lastError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 }
-            } catch (IOException | RuntimeException ignored) {
-                // По ТЗ при ошибке делаем ровно одну повторную попытку, затем запасной сценарий.
+            }
+
+            if (stillNeeded > 0 && lastError != null) {
+                System.err.println("Ошибка генерации вопросов GigaChat (уровень "
+                        + targetLevel + "): " + lastError);
             }
         }
 
         return accepted;
     }
 
-    List<TestQuestion> parseAndValidate(
+    private List<TestQuestion> parseAndValidate(
             long skillId,
+            String skillName,
             String rawResponse,
-            Map<Integer, Integer> remaining,
+            int expectedLevel,
+            int limit,
             Set<String> seenQuestions
     ) throws IOException {
-        String json = extractJson(rawResponse);
-        JsonNode root = objectMapper.readTree(json);
+        JsonNode root = readJsonLenient(extractJson(rawResponse));
+        List<JsonNode> items = new ArrayList<>();
 
-        JsonNode array = root;
-        if (root.isObject() && root.has("questions") && root.path("questions").isArray()) {
-            array = root.path("questions");
-        }
-        if (!array.isArray()) {
-            throw new IOException("Ответ GigaChat не является JSON-массивом");
+        if (root.isArray()) {
+            root.forEach(items::add);
+        } else if (root.isObject() && root.path("questions").isArray()) {
+            root.path("questions").forEach(items::add);
+        } else if (root.isObject() && root.has("question")) {
+            items.add(root);
+        } else {
+            throw new IOException("Ответ GigaChat не является JSON-массивом вопросов");
         }
 
-        Map<Integer, Integer> quota = new LinkedHashMap<>(remaining);
         List<TestQuestion> valid = new ArrayList<>();
 
-        for (JsonNode node : array) {
+        for (JsonNode node : items) {
+            if (valid.size() >= limit) {
+                break;
+            }
             if (!node.isObject()) {
-                continue;
-            }
-            if (!node.path("level").isInt()) {
-                continue;
-            }
-            int level = node.path("level").asInt();
-            int allowed = quota.getOrDefault(level, 0);
-            if (allowed <= 0) {
                 continue;
             }
 
@@ -146,28 +158,66 @@ public class AiTestQuestionGenerator {
                 continue;
             }
 
-            if (!node.path("correct_index").isInt()) {
-                continue;
-            }
-            int correctIndex = node.path("correct_index").asInt();
-            if (correctIndex < 0 || correctIndex > 3) {
+            Integer correctIndex = readInt(node, "correct_index", "correctIndex", "answer_index");
+            if (correctIndex == null || correctIndex < 0 || correctIndex > 3) {
                 continue;
             }
 
             String explanation = node.path("explanation").asText("").trim();
+            if (explanation.isEmpty()) {
+                explanation = "Правильный ответ: " + options.get(correctIndex);
+            }
+
             String topic = node.path("topic").asText("").trim();
-            if (explanation.isEmpty() || topic.isEmpty()) {
-                continue;
+            if (topic.isEmpty()) {
+                topic = skillName;
             }
 
             seenQuestions.add(normalizedQuestion);
-            quota.put(level, allowed - 1);
             valid.add(new TestQuestion(
-                    0, skillId, level, question, options, correctIndex, explanation, topic, "ai"
+                    0, skillId, expectedLevel, question, options, correctIndex, explanation, topic, "ai"
             ));
         }
 
         return valid;
+    }
+
+    private JsonNode readJsonLenient(String json) throws IOException {
+        try {
+            return objectMapper.readTree(json);
+        } catch (IOException first) {
+            int end = json.lastIndexOf('}');
+            while (end > 0) {
+                String prefix = json.substring(0, end + 1);
+                for (String suffix : new String[]{"]", "]}"}) {
+                    try {
+                        return objectMapper.readTree(prefix + suffix);
+                    } catch (IOException ignored) {
+                    }
+                }
+                end = json.lastIndexOf('}', end - 1);
+            }
+            throw first;
+        }
+    }
+
+    private static Integer readInt(JsonNode node, String... keys) {
+        for (String key : keys) {
+            JsonNode v = node.path(key);
+            if (v.isMissingNode() || v.isNull()) {
+                continue;
+            }
+            if (v.isIntegralNumber()) {
+                return v.asInt();
+            }
+            if (v.isTextual()) {
+                try {
+                    return Integer.parseInt(v.asText().trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return null;
     }
 
     private static String extractJson(String response) throws IOException {
@@ -190,11 +240,13 @@ public class AiTestQuestionGenerator {
         int objStart = cleaned.indexOf('{');
         int objEnd = cleaned.lastIndexOf('}');
 
-        if (arrStart >= 0 && arrEnd > arrStart && (objStart < 0 || arrStart < objStart)) {
-            return cleaned.substring(arrStart, arrEnd + 1);
+        if (arrStart >= 0 && (objStart < 0 || arrStart < objStart)) {
+            return (arrEnd > arrStart && arrEnd > objEnd)
+                    ? cleaned.substring(arrStart, arrEnd + 1)
+                    : cleaned.substring(arrStart);
         }
-        if (objStart >= 0 && objEnd > objStart) {
-            return cleaned.substring(objStart, objEnd + 1);
+        if (objStart >= 0) {
+            return objEnd > objStart ? cleaned.substring(objStart, objEnd + 1) : cleaned.substring(objStart);
         }
         throw new IOException("Ответ GigaChat не содержит JSON");
     }
