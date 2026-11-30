@@ -118,3 +118,6 @@ devops/
 sonar-project.properties
 ?/
 /.idea/
+
+# Local secrets
+.env

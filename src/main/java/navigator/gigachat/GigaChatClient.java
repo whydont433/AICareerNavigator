@@ -1,5 +1,7 @@
 package navigator.gigachat;
 
+import navigator.config.EnvConfig;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -51,7 +53,7 @@ public class GigaChatClient {
     }
 
     private static HttpClient buildHttpClient() {
-        if ("true".equalsIgnoreCase(System.getenv("GIGACHAT_INSECURE_SSL"))) {
+        if ("true".equalsIgnoreCase(EnvConfig.get("GIGACHAT_INSECURE_SSL"))) {
             try {
                 TrustManager[] trustAll = new TrustManager[]{
                         new X509TrustManager() {
@@ -82,7 +84,7 @@ public class GigaChatClient {
     }
 
     private static String requireEnv(String name) {
-        String value = System.getenv(name);
+        String value = EnvConfig.get(name);
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Не задана переменная окружения " + name);
         }
@@ -90,7 +92,7 @@ public class GigaChatClient {
     }
 
     private static String getEnv(String name, String defaultValue) {
-        String value = System.getenv(name);
+        String value = EnvConfig.get(name);
         return value == null || value.isBlank() ? defaultValue : value;
     }
 
