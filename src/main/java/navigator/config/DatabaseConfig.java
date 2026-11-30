@@ -11,8 +11,6 @@ import java.sql.Statement;
 
 public class DatabaseConfig {
 
-    // Параметры подключения можно переопределить переменными окружения
-    // DB_URL, DB_USER, DB_PASSWORD. По умолчанию — как в docker-compose.yml.
     private static final String URL =
             env("DB_URL", "jdbc:postgresql://localhost:5432/career_navigator");
 
@@ -34,12 +32,6 @@ public class DatabaseConfig {
         return env("DB_PASSWORD", "postgres");
     }
 
-    /**
-     * Проверка доступности БД и актуальности схемы при старте приложения.
-     * 1) если таблиц ещё нет — создаёт их из schema.sql;
-     * 2) гарантирует уникальность skills.canonical_name
-     *    (она нужна для INSERT ... ON CONFLICT (canonical_name)).
-     */
     public static void ensureSchema() throws SQLException {
         try (Connection connection = getConnection();
              Statement statement = connection.createStatement()) {
@@ -55,11 +47,52 @@ public class DatabaseConfig {
                 statement.execute(readSchemaScript());
             }
 
-            // Словарь синонимов навыков (для БД, созданных до этой версии)
             statement.execute("""
-                    CREATE TABLE IF NOT EXISTS skill_synonyms (
+                    CREATE TABLE IF NOT EXISTS skill_synonym_map (
                         alias TEXT PRIMARY KEY,
                         canonical_name TEXT NOT NULL
+                    )
+                    """);
+
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS test_question (
+                        id SERIAL PRIMARY KEY,
+                        skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+                        level INTEGER NOT NULL CHECK (level >= 1 AND level <= 6),
+                        question TEXT NOT NULL,
+                        options TEXT NOT NULL,
+                        correct_index INTEGER NOT NULL CHECK (correct_index >= 0 AND correct_index <= 3),
+                        explanation TEXT NOT NULL,
+                        topic TEXT NOT NULL,
+                        source TEXT NOT NULL CHECK (source IN ('ai', 'bank')),
+                        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+                    )
+                    """);
+
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS test_attempt (
+                        id SERIAL PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+                        skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+                        target_level INTEGER NOT NULL CHECK (target_level >= 1 AND target_level <= 6),
+                        level_from INTEGER NOT NULL CHECK (level_from >= 1 AND level_from <= 6),
+                        level_to INTEGER NOT NULL CHECK (level_to >= 1 AND level_to <= 6),
+                        started_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                        finished_at TIMESTAMP,
+                        correct INTEGER NOT NULL DEFAULT 0,
+                        total INTEGER NOT NULL DEFAULT 0,
+                        test_level INTEGER CHECK (test_level >= 0 AND test_level <= 6),
+                        status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'completed', 'abandoned'))
+                    )
+                    """);
+
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS test_answer (
+                        attempt_id INTEGER NOT NULL REFERENCES test_attempt(id) ON DELETE CASCADE,
+                        question_id INTEGER NOT NULL REFERENCES test_question(id) ON DELETE CASCADE,
+                        chosen_option INTEGER CHECK (chosen_option >= 0 AND chosen_option <= 3),
+                        is_correct BOOLEAN NOT NULL,
+                        PRIMARY KEY (attempt_id, question_id)
                     )
                     """);
 
@@ -69,7 +102,6 @@ public class DatabaseConfig {
                         ON skills (canonical_name)
                         """);
             } catch (SQLException e) {
-                // Например, в старой БД уже есть дубли canonical_name
                 System.err.println("Предупреждение: не удалось создать уникальный индекс "
                         + "skills.canonical_name (" + e.getMessage() + "). "
                         + "Удалите дубли в таблице skills — иначе анализ вакансий не сможет "

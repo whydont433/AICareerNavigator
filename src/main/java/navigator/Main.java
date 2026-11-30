@@ -1,51 +1,56 @@
-
 package navigator;
 
 import navigator.analysis.PostgresVacancyAnalysisRepository;
 import navigator.analysis.VacancyAnalysisRepository;
-import navigator.config.DatabaseConfig;
-
-import navigator.flow.CareerFlowController;
-import navigator.trajectory.alternative.AlternativeCareerService;
-import navigator.user.DbUserRepository;
-import navigator.user.UserController;
-import navigator.user.UserService;
-
-import navigator.vacancy.*;
-
 import navigator.analysis.VacancyAnalysisService;
-import navigator.skills.SkillExtractionService;
-
+import navigator.config.DatabaseConfig;
+import navigator.flow.CareerFlowController;
 import navigator.gigachat.GigaChatClient;
-
-import navigator.skills.SkillRepository;
 import navigator.skills.PostgresSkillRepository;
-import navigator.skills.SkillSynonymDictionary;
+import navigator.skills.SkillExtractionService;
 import navigator.skills.SkillNormalizationService;
+import navigator.skills.SkillRepository;
+import navigator.skills.SkillSynonymDictionary;
 import navigator.skills.SkillSynonymService;
-
+import navigator.testing.AiTestQuestionGenerator;
+import navigator.testing.PostgresTestRepository;
+import navigator.testing.QuestionBankLoader;
+import navigator.testing.TestController;
+import navigator.testing.TestRepository;
+import navigator.testing.TestService;
 import navigator.trajectory.TrajectoryController;
-import navigator.trajectory.external.RoleCatalog;
-import navigator.trajectory.external.SkillDictionary;
+import navigator.trajectory.alternative.AlternativeCareerService;
+import navigator.trajectory.api.SkillSource;
 import navigator.trajectory.external.PostgresRoleCatalog;
 import navigator.trajectory.external.PostgresSkillDictionary;
 import navigator.trajectory.external.PostgresVacancyReader;
+import navigator.trajectory.external.RoleCatalog;
+import navigator.trajectory.external.SkillDictionary;
 import navigator.trajectory.external.VacancyReader;
 import navigator.trajectory.matching.MatchingService;
 import navigator.trajectory.profile.PostgresUserSkillRepository;
 import navigator.trajectory.profile.PostgresUserTargetRepository;
-import navigator.trajectory.profile.UserTargetRepository;
 import navigator.trajectory.profile.SkillProfileService;
 import navigator.trajectory.profile.UserSkillRepository;
+import navigator.trajectory.profile.UserTargetRepository;
 import navigator.trajectory.role.PostgresRoleProfileRepository;
 import navigator.trajectory.role.RoleProfileRepository;
 import navigator.trajectory.role.RoleProfileService;
+import navigator.user.DbUserRepository;
+import navigator.user.UserController;
+import navigator.user.UserService;
+import navigator.vacancy.PostgresVacancyRepository;
+import navigator.vacancy.VacancyController;
+import navigator.vacancy.VacancyRepository;
+import navigator.vacancy.VacancyService;
 
 import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.TreeMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Scanner;
+import java.util.TreeMap;
 
 public class Main {
 
@@ -55,7 +60,6 @@ public class Main {
 
         DatabaseConfig databaseConfig = new DatabaseConfig();
 
-        // Проверяем БД и схему до начала работы: без БД приложение не работает
         try {
             DatabaseConfig.ensureSchema();
         } catch (SQLException e) {
@@ -73,28 +77,14 @@ public class Main {
                 )
         );
 
-
-
         VacancyRepository vacancyRepository = new PostgresVacancyRepository(databaseConfig);
-
         VacancyService vacancyService = new VacancyService(vacancyRepository);
 
-
-
-        // Клиент GigaChat
         GigaChatClient gigaChatClient = new GigaChatClient();
-
-        // Сервис извлечения навыков из текста вакансии
         SkillExtractionService extractionService = new SkillExtractionService(gigaChatClient);
-
-        // Сервис нормализации названий навыков
         SkillSynonymDictionary synonymDictionary = new SkillSynonymDictionary();
-
         SkillNormalizationService normalizationService = new SkillNormalizationService(synonymDictionary);
-
-        // Агрегация синонимов навыков через GigaChat (JS = JavaScript и т.п.)
-        SkillSynonymService synonymService =
-                new SkillSynonymService(gigaChatClient, synonymDictionary);
+        SkillSynonymService synonymService = new SkillSynonymService(gigaChatClient, synonymDictionary);
 
         try {
             synonymService.loadKnownSynonyms();
@@ -102,36 +92,16 @@ public class Main {
             System.err.println("Не удалось загрузить словарь синонимов: " + e.getMessage());
         }
 
-        // Репозиторий навыков
         SkillRepository skillRepository = new PostgresSkillRepository();
-
-        // Репозиторий для получения вакансий и сохранения извлечённых навыков
         VacancyAnalysisRepository analysisRepository = new PostgresVacancyAnalysisRepository(skillRepository);
-
-        // Основной сервис AI-анализа
         VacancyAnalysisService vacancyAnalysisService =
-                new VacancyAnalysisService(
-                        analysisRepository,
-                        extractionService,
-                        normalizationService
-                );
-
-
+                new VacancyAnalysisService(analysisRepository, extractionService, normalizationService);
 
         VacancyController vacancyController =
-                new VacancyController(
-                        vacancyService,
-                        vacancyRepository,
-                        vacancyAnalysisService,
-                        in
-                );
+                new VacancyController(vacancyService, vacancyRepository, vacancyAnalysisService, in);
 
-        UserController userController =
-                new UserController(
-                        userService,
-                        vacancyController
-                );
-        // Модуль траектории навыков
+        UserController userController = new UserController(userService, vacancyController);
+
         RoleCatalog roleCatalog = new PostgresRoleCatalog();
         SkillDictionary skillDictionary = new PostgresSkillDictionary(synonymDictionary);
         RoleProfileRepository roleProfileRepository = new PostgresRoleProfileRepository();
@@ -139,7 +109,6 @@ public class Main {
         UserTargetRepository userTargetRepository = new PostgresUserTargetRepository();
         VacancyReader trajectoryVacancies = new PostgresVacancyReader();
 
-        // Модуль подбора альтернативных профессий.
         AlternativeCareerService alternativeCareerService = new AlternativeCareerService(
                 userSkillRepository, roleProfileRepository, userTargetRepository, roleCatalog
         );
@@ -159,18 +128,50 @@ public class Main {
                 skillProfileService, matchingService, skillDictionary, in
         );
 
-
         CareerFlowController flowController = new CareerFlowController(
                 userService, vacancyService, vacancyAnalysisService, synonymService,
                 roleCatalog, roleProfileService, skillProfileService,
                 trajectoryController, alternativeCareerService, in
         );
 
+        // Модуль 4.5: Контрольные испытания («Карьерный босс»)
+        TestRepository testRepository = new PostgresTestRepository();
+        QuestionBankLoader questionBankLoader = new QuestionBankLoader();
+        AiTestQuestionGenerator questionGenerator = new AiTestQuestionGenerator(gigaChatClient);
+        TestService testService = new TestService(testRepository, questionGenerator, questionBankLoader);
+
+        // Обработка события TestCompleted модулем 4.2
+        testService.onTestCompleted(event -> {
+            Optional<Integer> previous = skillProfileService.recordTest(
+                    event.userId(), event.skillId(), event.testLevel()
+            );
+            if (previous.isPresent()) {
+                System.out.printf("Вы указали %d, по тесту %d — изменить? (y/n): ",
+                        previous.get(), event.testLevel());
+                if (in.hasNextLine()) {
+                    String answer = in.nextLine().trim().toLowerCase(Locale.ROOT);
+                    if (answer.equals("y") || answer.equals("yes")
+                            || answer.equals("д") || answer.equals("да")) {
+                        skillProfileService.setLevel(
+                                event.userId(), event.skillId(), event.testLevel(), SkillSource.TEST
+                        );
+                        System.out.printf("Уровень навыка «%s» обновлён до %d/6.%n",
+                                skillDictionary.nameOf(event.skillId()), event.testLevel());
+                    }
+                }
+            }
+        });
+
+        TestController testController = new TestController(
+                userService, roleProfileService, skillProfileService,
+                roleCatalog, skillDictionary, testService, in
+        );
 
         Map<String, Command> commands = new TreeMap<>();
 
         addCommands(commands, userController.commands());
         addCommands(commands, flowController.commands());
+        addCommands(commands, testController.commands());
 
         System.out.println("""
                 AI Career Navigator.
@@ -180,6 +181,8 @@ public class Main {
                   select vacancy      — выбрать профессию и оценить свои навыки
                   change my vacancy   — сменить выбранную профессию
                   report              — отчёт: профессия, навыки, соответствие, альтернативы
+                  test [навык]        — пройти контрольный тест по навыку
+                  boss                — испытание «Карьерный босс» по топ-3 навыкам роли
                   whoami, logout, exit
                 """);
 
@@ -241,7 +244,6 @@ public class Main {
         System.out.println("Приложение завершено.");
     }
 
-    //Сообщения об ошибках
     private static String describe(Throwable error) {
 
         for (Throwable t = error; t != null; t = t.getCause()) {
