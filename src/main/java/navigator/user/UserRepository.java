@@ -1,10 +1,11 @@
 package navigator.user;
 
+import java.util.Optional;
+
 public interface UserRepository {
-    boolean exists(String name);
+    Optional<LoginData> findForLogin(String name);
 
-    /** вызов только при exits true **/
-    User get(String name);
+    Optional<User> create(String name, String passwordHash);
 
-    User create(String name);
+    record LoginData(User user, String passwordHash) {}
 }

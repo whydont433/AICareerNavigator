@@ -43,7 +43,10 @@ import navigator.vacancy.PostgresVacancyRepository;
 import navigator.vacancy.VacancyController;
 import navigator.vacancy.VacancyRepository;
 import navigator.vacancy.VacancyService;
+import navigator.vacancy.VacancyRepository;
+import navigator.vacancy.VacancyService;
 
+import java.io.Console;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Locale;
@@ -56,7 +59,8 @@ public class Main {
 
     public static void main(String[] args) {
 
-        Scanner in = new Scanner(System.in);
+        Console console = System.console();
+        Scanner in = console == null ? new Scanner(System.in) : new Scanner(console.reader());
 
         DatabaseConfig databaseConfig = new DatabaseConfig();
 
@@ -100,7 +104,7 @@ public class Main {
         VacancyController vacancyController =
                 new VacancyController(vacancyService, vacancyRepository, vacancyAnalysisService, in);
 
-        UserController userController = new UserController(userService, vacancyController);
+        UserController userController = new UserController(userService, console, in);
 
         RoleCatalog roleCatalog = new PostgresRoleCatalog();
         SkillDictionary skillDictionary = new PostgresSkillDictionary(synonymDictionary);
@@ -176,8 +180,8 @@ public class Main {
         System.out.println("""
                 AI Career Navigator.
                 Команды:
-                  register <имя>      — регистрация
-                  login <имя>         — вход
+                  register <имя>      — регистрация, затем ввод пароля
+                  login <имя>         — вход, затем ввод пароля
                   select vacancy      — выбрать профессию и оценить свои навыки
                   change my vacancy   — сменить выбранную профессию
                   report              — отчёт: профессия, навыки, соответствие, альтернативы

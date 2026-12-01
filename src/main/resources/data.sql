@@ -28,11 +28,16 @@ INSERT INTO skill_synonym_map (alias, canonical_name) VALUES
     ('гит', 'git'),
     ('докер', 'docker');
 
-INSERT INTO app_users (id, name, current_profession_id, current_grade, available_time_weekly) VALUES
-    (1, 'alex', 1, 'JUNIOR', 8),
-    (2, 'maria', 1, 'MIDDLE', 10),
-    (3, 'ivan', 2, 'MIDDLE', 6),
-    (4, 'anna', 2, 'SENIOR', 12);
+INSERT INTO app_users (id, name, current_profession_id, current_grade, available_time_weekly, password_hash) VALUES
+    (1, 'alex', 1, 'JUNIOR', 8,
+     '$argon2id$v=19$m=19456,t=2,p=1$cf/eQpaw95iEjGB7aF00hA$rK9zqnnOPqg/UKJ68QJAOnZPVjik8mtdsYw4ECdoU5Y'),
+    (2, 'maria', 1, 'MIDDLE', 10,
+     '$argon2id$v=19$m=19456,t=2,p=1$Ox83xALpIdf7uAaPtoqyOA$86qDbbwNeCBOS8TDXjM45BXiUb0ujzqYh6Gt23Ild84'),
+    (3, 'ivan', 2, 'MIDDLE', 6,
+     '$argon2id$v=19$m=19456,t=2,p=1$tEX4LsW/5NR4m+dXF+eVSg$3stlV6HDSCJbnuj1BBxz99Cr9AlpeW/9czyLb5c0YXU'),
+    (4, 'anna', 2, 'SENIOR', 12,
+     '$argon2id$v=19$m=19456,t=2,p=1$jz+ngRJwxqb51wNxyuIZmw$i4JpP/u/TT0XCKJzfZcjohHgJrSHCc2aRdcfNrT2GBE');
+
 
 INSERT INTO analysis_runs (id, profession_name, selected_grade, search_area, publication_period, vacancy_limit, started_at, found_vacancies, collected_unique, analyzed_success, status, error_info) VALUES
     (1, 'java', 'JUNIOR', 'Россия', '30 days', 3, NOW() - INTERVAL '1 day', 3, 3, 3, 'completed', NULL),

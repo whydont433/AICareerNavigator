@@ -37,14 +37,25 @@ public class DatabaseConfig {
              Statement statement = connection.createStatement()) {
 
             boolean hasTables;
-            try (ResultSet rs = statement.executeQuery(
-                    "SELECT to_regclass('public.skills') IS NOT NULL")) {
+            boolean hasPasswordHash;
+            try (ResultSet rs = statement.executeQuery("""
+                    SELECT to_regclass('public.skills') IS NOT NULL,
+                           EXISTS (
+                               SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public'
+                                 AND table_name = 'app_users'
+                                 AND column_name = 'password_hash'
+                           )
+                    """)) {
                 rs.next();
                 hasTables = rs.getBoolean(1);
+                hasPasswordHash = rs.getBoolean(2);
             }
 
             if (!hasTables) {
                 statement.execute(readSchemaScript());
+            } else if (!hasPasswordHash) {
+                statement.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS password_hash TEXT");
             }
 
             statement.execute("""

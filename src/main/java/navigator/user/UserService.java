@@ -8,22 +8,21 @@ public class UserService {
         this.repository = repository;
     }
 
-    public User register(String rawName) {
+    public User register(String rawName, char[] password) {
         String name = validate(rawName);
-        if (repository.exists(name)) {
-            throw new IllegalArgumentException("Имя \"" + name + "\" уже занято. Войти: login " + name);
-        }
-        currentUser = repository.create(name);
+        String passwordHash = PasswordHasher.hash(password);
+        currentUser = repository.create(name, passwordHash)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Имя \"" + name + "\" уже занято. Войти: login " + name));
         return currentUser;
     }
 
-    public User login(String rawName) {
+    public User login(String rawName, char[] password) {
         String name = validate(rawName);
-        if (!repository.exists(name)) {
-            throw new IllegalArgumentException(
-                    "Пользователь \"" + name + "\" не найден. Регистрация: register " + name);
-        }
-        currentUser = repository.get(name);
+        currentUser = repository.findForLogin(name)
+                .filter(account -> PasswordHasher.matches(password, account.passwordHash()))
+                .map(UserRepository.LoginData::user)
+                .orElseThrow(() -> new IllegalArgumentException("Неверное имя или пароль"));
         return currentUser;
     }
 

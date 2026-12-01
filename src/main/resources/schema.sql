@@ -13,6 +13,7 @@ CREATE TABLE skills (
 CREATE TABLE app_users (
                            id SERIAL PRIMARY KEY,
                            name TEXT NOT NULL UNIQUE,
+                           password_hash TEXT,
                            current_profession_id INTEGER REFERENCES professions(id) ON DELETE SET NULL,
                            current_grade TEXT CHECK (current_grade IN ('JUNIOR', 'MIDDLE', 'SENIOR')),
                            available_time_weekly INTEGER NOT NULL DEFAULT 10 CHECK (available_time_weekly >= 0)

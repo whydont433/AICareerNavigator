@@ -1,21 +1,22 @@
 package navigator.user;
 
 import navigator.Command;
-import navigator.vacancy.VacancyController;
-
+import java.io.Console;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.Scanner;
 
 public class UserController {
     private final UserService service;
-    private final VacancyController vacancyController;
+    private final Console console;
+    private final Scanner in;
 
-    public UserController(
-            UserService service,
-            VacancyController vacancyController
-    ) {
+    public UserController(UserService service, Console console, Scanner in) {
         this.service = service;
-        this.vacancyController = vacancyController;
+        this.console = console;
+        this.in = in;
     }
+
     public Map<String, Command> commands() {
         return Map.of(
                 "register", this::register,
@@ -26,13 +27,41 @@ public class UserController {
     }
 
     private void register(String[] args) {
-        User u = service.register(oneArg(args, "register <имя>"));
-        System.out.println("Готово, " + u.name() + "! Вы вошли.");
+        String name = oneArg(args, "register <имя>");
+        char[] password = readPassword();
+        try {
+            User u = service.register(name, password);
+            System.out.println("Готово, " + u.name() + "! Вы вошли.");
+        } finally {
+            Arrays.fill(password, '\0');
+        }
     }
 
     private void login(String[] args) {
-        User u = service.login(oneArg(args, "login <имя>"));
-        System.out.println("Привет, " + u.name() + "!");
+        String name = oneArg(args, "login <имя>");
+        char[] password = readPassword();
+        try {
+            User u = service.login(name, password);
+            System.out.println("Привет, " + u.name() + "!");
+        } finally {
+            Arrays.fill(password, '\0');
+        }
+    }
+
+    private char[] readPassword() {
+        if (console != null) {
+            char[] password = console.readPassword("Пароль: ");
+            if (password != null) {
+                return password;
+            }
+        } else {
+            System.out.print("Пароль: ");
+            System.out.flush();
+            if (in.hasNextLine()) {
+                return in.nextLine().toCharArray();
+            }
+        }
+        throw new IllegalArgumentException("Ввод пароля прерван");
     }
 
     private void logout(String[] args) {
