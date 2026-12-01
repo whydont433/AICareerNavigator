@@ -1,5 +1,7 @@
 package navigator.vacancy;
 
+import navigator.config.EnvConfig;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import navigator.vacancy.HtmlCleaner;
@@ -40,7 +42,7 @@ public class VacancyService {
 
         this.mapper = new ObjectMapper();
 
-        this.apiKey = System.getenv("SUPERJOB_API_KEY");
+        this.apiKey = EnvConfig.get("SUPERJOB_API_KEY");
 
 
     }

@@ -122,7 +122,7 @@ public class DatabaseConfig {
     }
 
     private static String env(String name, String defaultValue) {
-        String value = System.getenv(name);
+        String value = EnvConfig.get(name);
         return value == null || value.isBlank() ? defaultValue : value;
     }
 }
