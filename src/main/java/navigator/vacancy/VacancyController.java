@@ -61,7 +61,7 @@ public class VacancyController {
                 grade
         );
 
-        System.out.println("Начинаем сбор вакансий из SuperJob...");
+        System.out.println("⌛ Начинаем сбор вакансий из SuperJob...");
 
         try {
             // ЭТАП 1. Сбор и сохранение вакансий
@@ -74,7 +74,7 @@ public class VacancyController {
             // ЭТАП 2. Автоматический AI-анализ
             if (collected > 0) {
                 System.out.println(
-                        "Начинаем анализ вакансий с помощью GigaChat..."
+                        "⌛ Начинаем анализ вакансий с помощью GigaChat..."
                 );
 
                 vacancyAnalysisService.analyzeVacancies();
@@ -97,7 +97,7 @@ public class VacancyController {
 
         } catch (Exception e) {
             System.err.println(
-                    "Ошибка при сборе или анализе вакансий: "
+                    "❌ Ошибка при сборе или анализе вакансий: "
                             + e.getMessage()
             );
 
