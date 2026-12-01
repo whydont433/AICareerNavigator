@@ -106,8 +106,8 @@ public class MatchConsoleView {
     }
 
     private String bar(int filled, int total) {
-        String full = styled ? "█" : "#";
-        String empty = styled ? "░" : ".";
+        String full = styled ? "█" : "🟩";
+        String empty = styled ? "░" : "⬜";
         return full.repeat(filled) + empty.repeat(total - filled);
     }
 

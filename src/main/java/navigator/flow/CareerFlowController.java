@@ -168,7 +168,7 @@ public class CareerFlowController {
 
         SearchParams params = new SearchParams(resolveProfessionName(profession), grade);
 
-        System.out.println("Подождите, идёт сбор реальных вакансий...");
+        System.out.println("⌛ Подождите, идёт сбор реальных вакансий...");
 
         boolean searchFailed = false;
         int collected = 0;
@@ -248,7 +248,7 @@ public class CareerFlowController {
 
         trajectory.fillSkills(target);
 
-        System.out.println("\nГотово! Введите report, чтобы увидеть отчёт.");
+        System.out.println("\nГотово!🎉 Введите report, чтобы увидеть отчёт.");
     }
 
 

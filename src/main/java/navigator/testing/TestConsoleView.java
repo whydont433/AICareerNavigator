@@ -27,7 +27,7 @@ public class TestConsoleView {
                 result.skillName(), result.correct(), result.total());
 
         for (TestRunResult.LevelStat stat : result.levelStats()) {
-            String mark = stat.passed() ? color("✓", GREEN) : color("✗", RED);
+            String mark = stat.passed() ? color("✅", GREEN) : color("❌", RED);
             System.out.printf("  Уровень %d  %s  %d/%d%n",
                     stat.level(), mark, stat.correct(), stat.total());
         }
@@ -66,16 +66,16 @@ public class TestConsoleView {
     public void printBossOutcome(boolean victory, String details) {
         System.out.println();
         if (victory) {
-            System.out.println(color("Босс побеждён! " + details, GREEN));
+            System.out.println(color("Босс побеждён! 🎉" + details, GREEN));
         } else {
-            System.out.println(color("Босс не побеждён. " + details, RED));
+            System.out.println(color("Босс не побеждён. 😢" + details, RED));
         }
     }
 
     private String bar(int filled, int total) {
         int clamped = Math.max(0, Math.min(total, filled));
-        String full = styled ? "█" : "#";
-        String empty = styled ? "░" : ".";
+        String full = styled ? "█" : "🟩";
+        String empty = styled ? "░" : "⬜";
         return full.repeat(clamped) + empty.repeat(total - clamped);
     }
 
