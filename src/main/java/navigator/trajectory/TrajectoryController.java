@@ -207,7 +207,7 @@ public class TrajectoryController {
                 target -> System.out.printf("Цель: %s (%s)%n", roleName(target.roleId()), target.grade()),
                 () -> System.out.println("Выберите вакансию: select vacancy")
         );
-        System.out.println("Часов в неделю: " + skillProfiles.getAvailableTimeWeekly(userId));
+
 
         List<UserSkill> skills = skillProfiles.getSkills(userId);
         if (skills.isEmpty()) {
@@ -215,14 +215,7 @@ public class TrajectoryController {
             return;
         }
 
-        for (UserSkill skill : skills) {
-            System.out.printf("%s — %d/6 (%s)", dictionary.nameOf(skill.skillId()),
-                    skill.level(), skill.source());
-            if (skill.tested()) {
-                System.out.printf(", по тесту %d/6", skill.testLevel());
-            }
-            System.out.println();
-        }
+
     }
 
     private void match(String[] args) {

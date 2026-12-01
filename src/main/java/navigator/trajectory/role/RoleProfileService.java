@@ -23,8 +23,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public class RoleProfileService implements RoleProfileApi {
-    private static final int PERIOD_DAYS = 30;
-    private static final int MIN_VACANCIES = 3;
+    private static final int PERIOD_DAYS = 360;
+    private static final int MIN_VACANCIES = 1;
     private static final double MIN_WEIGHT = 0.03;
     private static final int MAX_SKILLS = 10;
 
