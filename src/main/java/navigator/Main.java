@@ -27,6 +27,10 @@ import navigator.trajectory.external.PostgresVacancyReader;
 import navigator.trajectory.external.RoleCatalog;
 import navigator.trajectory.external.SkillDictionary;
 import navigator.trajectory.external.VacancyReader;
+import navigator.trajectory.learning.LearningPlanController;
+import navigator.trajectory.learning.LearningPlanRepository;
+import navigator.trajectory.learning.LearningPlanService;
+import navigator.trajectory.learning.PostgresLearningPlanRepository;
 import navigator.trajectory.matching.MatchingService;
 import navigator.trajectory.profile.PostgresUserSkillRepository;
 import navigator.trajectory.profile.PostgresUserTargetRepository;
@@ -109,30 +113,28 @@ public class Main {
         UserTargetRepository userTargetRepository = new PostgresUserTargetRepository();
         VacancyReader trajectoryVacancies = new PostgresVacancyReader();
 
+
         AlternativeCareerService alternativeCareerService = new AlternativeCareerService(
                 userSkillRepository, roleProfileRepository, userTargetRepository, roleCatalog
         );
 
-        RoleProfileService roleProfileService =
-                new RoleProfileService(roleProfileRepository, trajectoryVacancies, roleCatalog);
+        RoleProfileService roleProfileService = new RoleProfileService(roleProfileRepository, trajectoryVacancies, roleCatalog);
 
         SkillProfileService skillProfileService = new SkillProfileService(
                 userSkillRepository, userTargetRepository, roleCatalog, skillDictionary
         );
 
-        MatchingService matchingService =
-                new MatchingService(roleProfileRepository, userSkillRepository);
+        MatchingService matchingService = new MatchingService(roleProfileRepository, userSkillRepository);
+
+        LearningPlanRepository learningPlanRepository = new PostgresLearningPlanRepository();
+        LearningPlanService learningPlanService = new LearningPlanService(roleProfileService, skillProfileService, skillDictionary,
+                        roleCatalog, gigaChatClient, learningPlanRepository);
 
         TrajectoryController trajectoryController = new TrajectoryController(
                 userService, roleCatalog, roleProfileService,
                 skillProfileService, matchingService, skillDictionary, in
         );
 
-        CareerFlowController flowController = new CareerFlowController(
-                userService, vacancyService, vacancyAnalysisService, synonymService,
-                roleCatalog, roleProfileService, skillProfileService,
-                trajectoryController, alternativeCareerService, in
-        );
 
         // Модуль 4.5: Контрольные испытания («Карьерный босс»)
         TestRepository testRepository = new PostgresTestRepository();
@@ -166,12 +168,28 @@ public class Main {
                 userService, roleProfileService, skillProfileService,
                 roleCatalog, skillDictionary, testService, in
         );
+        LearningPlanController learningPlanController = new LearningPlanController(
+                        userService, skillProfileService, learningPlanService, in, roleCatalog);
+        LearningPlanService plans = new LearningPlanService(
+                roleProfileService,
+                skillProfileService,
+                skillDictionary,
+                roleCatalog,
+                gigaChatClient,
+                learningPlanRepository
+        );
+        CareerFlowController flowController = new CareerFlowController(
+                        userService, plans, vacancyService, vacancyAnalysisService,
+                synonymService, roleCatalog, roleProfileService,
+                skillProfileService, trajectoryController, alternativeCareerService, in
+                );
 
         Map<String, Command> commands = new TreeMap<>();
 
         addCommands(commands, userController.commands());
         addCommands(commands, flowController.commands());
         addCommands(commands, testController.commands());
+        addCommands(commands, learningPlanController.commands());
 
         System.out.println("""
                 AI Career Navigator.
@@ -181,6 +199,9 @@ public class Main {
                   select vacancy      — выбрать профессию и оценить свои навыки
                   change my vacancy   — сменить выбранную профессию
                   report              — отчёт: профессия, навыки, соответствие, альтернативы
+                  my trajectory       — посмотреть первые 5 дней обучения
+                  my trajectory full  — посмотреть весь план обучения
+                  my trajectory setup — изменить график обучения и создать новый план
                   test [навык]        — пройти контрольный тест по навыку
                   boss                — испытание «Карьерный босс» по топ-3 навыкам роли
                   whoami, logout, exit

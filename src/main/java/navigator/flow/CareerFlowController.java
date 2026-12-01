@@ -10,6 +10,7 @@ import navigator.trajectory.api.RoleProfile;
 import navigator.trajectory.api.UserTarget;
 import navigator.trajectory.external.RoleCatalog;
 import navigator.trajectory.external.RoleInfo;
+import navigator.trajectory.learning.LearningPlanService;
 import navigator.trajectory.profile.SkillProfileService;
 import navigator.trajectory.role.RoleProfileService;
 import navigator.user.User;
@@ -25,6 +26,7 @@ import java.util.*;
 public class CareerFlowController {
 
     private final UserService users;
+    private final LearningPlanService plans;
     private final VacancyService vacancyService;
     private final VacancyAnalysisService analysisService;
     private final SkillSynonymService synonymService;
@@ -36,7 +38,7 @@ public class CareerFlowController {
     private final Scanner scanner;
 
     public CareerFlowController(
-            UserService users,
+            UserService users, LearningPlanService plans,
             VacancyService vacancyService,
             VacancyAnalysisService analysisService,
             SkillSynonymService synonymService,
@@ -48,6 +50,7 @@ public class CareerFlowController {
             Scanner scanner
     ) {
         this.users = users;
+        this.plans = plans;
         this.vacancyService = vacancyService;
         this.analysisService = analysisService;
         this.synonymService = synonymService;
@@ -79,6 +82,67 @@ public class CareerFlowController {
 
         System.out.println("Текущая вакансия: " + roleName(current.roleId()) + " (" + current.grade() + ")");
         runSelection(user, args);
+        UserTarget updated = skillProfiles.getTarget(user.id())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Не удалось получить выбранную вакансию."
+                ));
+
+        // Проверяем, действительно ли что-то изменилось.
+        boolean changed = !current.roleId().equals(updated.roleId())
+                || current.grade() != updated.grade();
+
+        if (!changed) {
+            System.out.println("Целевая вакансия не изменилась.");
+            return;
+        }
+
+        System.out.println();
+        System.out.println("Целевая вакансия изменена.");
+
+        // Проверяем наличие предыдущей учебной траектории.
+        plans.find(user.id()).ifPresentOrElse(
+                saved -> {
+                    System.out.println(
+                            "Обнаружена существующая учебная траектория."
+                    );
+
+                    System.out.println(
+                            "Пересчитываем план с сохранением режима обучения..."
+                    );
+
+                    try {
+                        plans.generate(
+                                user.id(),
+                                updated,
+                                saved.schedule()
+                        );
+
+                        System.out.println(
+                                "Учебная траектория успешно пересчитана!"
+                        );
+
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        System.out.println(
+                                "Пересчёт учебной траектории прерван."
+                        );
+
+                    } catch (Exception e) {
+                        System.out.println(
+                                "Не удалось пересчитать учебную траекторию: "
+                                        + e.getMessage()
+                        );
+                        System.out.println(
+                                "Предыдущая траектория сохранена, "
+                                        + "попробуйте выполнить my trajectory setup."
+                        );
+                    }
+                },
+                () -> System.out.println(
+                        "Учебной траектории пока нет. "
+                                + "Создайте её командой my trajectory setup."
+                )
+        );
     }
 
     private void runSelection(User user, String[] args) {
@@ -167,7 +231,7 @@ public class CareerFlowController {
         if (profile.isEmpty()) {
             System.out.printf(
                     "Недостаточно данных по профессии: разобрано вакансий — %d, "
-                            + "нужно минимум 3 за последние 30 дней.%n"
+                            + "нужно минимум 1 за последние 30 дней.%n"
                             + (collected == 0 && searchFailed
                             ? "Проверьте доступ к SuperJob и повторите команду.%n"
                             : "Проверьте доступ к GigaChat и повторите команду.%n"),
