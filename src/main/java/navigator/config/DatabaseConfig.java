@@ -141,8 +141,9 @@ public class DatabaseConfig {
                     ('DevOps-инженер'),
                     ('Системный администратор'),
                     ('Инженер по информационной безопасности'),
-                    ('UX/UI-дизайнер');
-                  """);
+                    ('UX/UI-дизайнер')
+                    ON CONFLICT (name) DO NOTHING;
+                  """) ; 
 
             try {
                 statement.execute("""
