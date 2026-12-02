@@ -37,14 +37,25 @@ public class DatabaseConfig {
              Statement statement = connection.createStatement()) {
 
             boolean hasTables;
-            try (ResultSet rs = statement.executeQuery(
-                    "SELECT to_regclass('public.skills') IS NOT NULL")) {
+            boolean hasPasswordHash;
+            try (ResultSet rs = statement.executeQuery("""
+                    SELECT to_regclass('public.skills') IS NOT NULL,
+                           EXISTS (
+                               SELECT 1 FROM information_schema.columns
+                               WHERE table_schema = 'public'
+                                 AND table_name = 'app_users'
+                                 AND column_name = 'password_hash'
+                           )
+                    """)) {
                 rs.next();
                 hasTables = rs.getBoolean(1);
+                hasPasswordHash = rs.getBoolean(2);
             }
 
             if (!hasTables) {
                 statement.execute(readSchemaScript());
+            } else if (!hasPasswordHash) {
+                statement.execute("ALTER TABLE app_users ADD COLUMN IF NOT EXISTS password_hash TEXT");
             }
 
             statement.execute("""
@@ -95,6 +106,20 @@ public class DatabaseConfig {
                         PRIMARY KEY (attempt_id, question_id)
                     )
                     """);
+
+            statement.execute("""
+                   CREATE TABLE IF NOT EXISTS learning_plans (
+                                                                 user_id INTEGER PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
+                       role_id TEXT NOT NULL,
+                       grade TEXT NOT NULL CHECK (grade IN ('JUNIOR', 'MIDDLE', 'SENIOR')),
+                       schedule_id TEXT NOT NULL,
+                       schedule_title TEXT NOT NULL,
+                       sessions_per_week INTEGER NOT NULL CHECK (sessions_per_week > 0),
+                       minutes_per_session INTEGER NOT NULL CHECK (minutes_per_session > 0),
+                       plan_json JSONB NOT NULL,
+                       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+                       );
+                   """);
 
             try {
                 statement.execute("""

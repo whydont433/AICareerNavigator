@@ -1,6 +1,11 @@
 package navigator.user;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
 
 public class DbUserRepository implements UserRepository {
     private final String dbUrl;
@@ -18,30 +23,17 @@ public class DbUserRepository implements UserRepository {
     }
 
     @Override
-    public boolean exists(String name) {
-        String sql = "SELECT 1 FROM app_users WHERE name = ?";
-        try (Connection connection = getConnection();
-             PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, name.toLowerCase());
-            try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next();
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось найти пользователя", e);
-        }
-    }
-
-    @Override
-    public User get(String name) {
-        String sql = "SELECT id,name FROM app_users WHERE name = ?";
+    public Optional<LoginData> findForLogin(String name) {
+        String sql = "SELECT id, name, password_hash FROM app_users WHERE name = ?";
         try (Connection connection = getConnection();
              PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, name.toLowerCase());
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return new User(rs.getLong("id"), rs.getString("name"));
+                    User account = new User(rs.getLong("id"), rs.getString("name"));
+                    return Optional.of(new LoginData(account, rs.getString("password_hash")));
                 }
-                throw new IllegalStateException("Пользователь не нашелся");
+                return Optional.empty();
             }
         } catch (SQLException e) {
             throw new RuntimeException("Не удалось получить пользователя", e);
@@ -49,22 +41,26 @@ public class DbUserRepository implements UserRepository {
     }
 
     @Override
-    public User create(String name) {
-        String sql = "INSERT INTO app_users (name) VALUES (?) RETURNING id,name";
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
+    public Optional<User> create(String name, String passwordHash) {
+        String sql = """
+                INSERT INTO app_users (name, password_hash)
+                VALUES (?, ?)
+                ON CONFLICT (name) DO NOTHING
+                RETURNING id, name
+                """;
+        try (Connection connection = getConnection();
+             PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, name.toLowerCase());
+            stmt.setString(2, passwordHash);
 
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return new User(rs.getLong("id"), rs.getString("name"));
+                    return Optional.of(new User(rs.getLong("id"), rs.getString("name")));
                 }
-                throw new RuntimeException("Не удалось создать пользователя:" + name);
+                return Optional.empty();
             }
-        }catch (SQLException e) {
+        } catch (SQLException e) {
             throw new RuntimeException("Ошибка при создании пользователя", e);
         }
     }
-
 }
