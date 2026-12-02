@@ -161,8 +161,7 @@ public class CareerFlowController {
             profession = String.join(" ", Arrays.copyOfRange(args, 0, professionWords));
             grade = lastAsGrade != null ? lastAsGrade : askGrade();
         } else {
-            System.out.println("Введите профессию:");
-            profession = readLine();
+            profession = chooseRole().name();
             grade = askGrade();
         }
 
@@ -278,6 +277,40 @@ public class CareerFlowController {
         alternatives.printAlternatives(user.id());
     }
 
+
+    /** Показывает список ролей из каталога и возвращает выбранную пользователем. */
+    private RoleInfo chooseRole() {
+
+        List<RoleInfo> available = roles.all();
+
+        if (available.isEmpty()) {
+            throw new IllegalStateException("Список ролей пуст. Проверьте данные в таблице professions.");
+        }
+
+        System.out.println("Выберите роль:");
+        for (int i = 0; i < available.size(); i++) {
+            System.out.println((i + 1) + " — " + available.get(i).name());
+        }
+
+        String input = readLine();
+
+        try {
+            int number = Integer.parseInt(input);
+            if (number >= 1 && number <= available.size()) {
+                return available.get(number - 1);
+            }
+        } catch (NumberFormatException ignored) {
+            // не число — пробуем сопоставить по названию
+        }
+
+        for (RoleInfo role : available) {
+            if (role.name().equalsIgnoreCase(input)) {
+                return role;
+            }
+        }
+
+        throw new IllegalArgumentException("Роль не найдена. Введите номер от 1 до " + available.size());
+    }
 
     private Grade askGrade() {
         System.out.println("""
