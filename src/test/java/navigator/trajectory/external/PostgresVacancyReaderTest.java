@@ -21,7 +21,7 @@ class PostgresVacancyReaderTest {
 
         assertTrue(vacancies.get(0).analyzed());
 
-        // У 1-й вакансии test_01 3 навыка: Java, SQL, Git
+        // У 1-й вакансии test_01 есть 3 навыка: java, sql и git
         assertEquals(3, vacancies.get(0).skills().size());
     }
 

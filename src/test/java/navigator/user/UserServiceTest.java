@@ -17,22 +17,22 @@ public class UserServiceTest {
 
     @Test
     void newUserRegistration() {
-        User user = service.register("JohnDoe");
+        User user = service.register("JohnDoe","password".toCharArray());
         assertEquals("JohnDoe", user.name());
         assertTrue(service.isLoggedIn());
         assertEquals(user, service.requireUser());
     }
     @Test
     void throwExceptionWhenRegExistingUser() {
-        service.register("JohnDoe");
+        service.register("JohnDoe","password".toCharArray());
         assertThrows(IllegalArgumentException.class, () -> {
-            service.register("JohnDoe");
+            service.register("JohnDoe","password".toCharArray());
         });
     }
     @Test
     void throwExceptionWhenLoggingInUnknownUser() {
         assertThrows(IllegalArgumentException.class, () -> {
-            service.login("JohnDoe");
+            service.login("JohnDoe","password".toCharArray());
         });
     }
 }

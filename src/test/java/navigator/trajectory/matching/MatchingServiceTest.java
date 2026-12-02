@@ -38,7 +38,7 @@ public class MatchingServiceTest {
     void shouldMarkSkillAsBlockingGap() {
         MatchingService service = new MatchingService(null, null);
         RoleProfile profile = new RoleProfile(
-                "Penguin-flipper", Grade.SENIOR,
+                "java-dev", Grade.SENIOR,
                 List.of(new RoleProfileSkill(1, 0.81, 6)),
                 5, LocalDateTime.now()
         );
@@ -47,7 +47,7 @@ public class MatchingServiceTest {
         );
 
         MatchResult result = service.calculate(profile, userSkills);
-        // Вес >= 0.8 и покрытие <0.5 -> должен быть блокирующим
+        // Вес >= 0.8 и покрытие <0.5, должно быть блокирующим
         assertEquals(1, result.blockingGaps().size());
         assertEquals(1, result.blockingGaps().get(0).skillId());
     }
