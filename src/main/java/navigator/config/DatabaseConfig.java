@@ -121,6 +121,29 @@ public class DatabaseConfig {
                        );
                    """);
 
+            statement.execute("""
+                  INSERT INTO professions (name) VALUES
+                    ('Java-разработчик'),
+                    ('Python-разработчик'),
+                    ('C#-разработчик'),
+                    ('C++ разработчик'),
+                    ('Go-разработчик'),
+                    ('Kotlin-разработчик'),
+                    ('Frontend-разработчик'),
+                    ('Backend-разработчик'),
+                    ('Android-разработчик'),
+                    ('1С-программист'),
+                    ('Аналитик данных'),
+                    ('Data Scientist'),
+                    ('Data Engineer'),
+                    ('ML-инженер'),
+                    ('BI-аналитик'),
+                    ('DevOps-инженер'),
+                    ('Системный администратор'),
+                    ('Инженер по информационной безопасности'),
+                    ('UX/UI-дизайнер');
+                  """);
+
             try {
                 statement.execute("""
                         CREATE UNIQUE INDEX IF NOT EXISTS skills_canonical_name_uq
