@@ -20,6 +20,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class VacancyService {
 
@@ -47,8 +48,15 @@ public class VacancyService {
 
     }
 
-    // Основной метод сбора вакансий
+    // Основной метод сбора вакансий (без вывода прогресса)
     public int collectVacancies(SearchParams params)
+            throws IOException, InterruptedException, SQLException {
+
+        return collectVacancies(params, message -> { });
+    }
+
+    // Сбор вакансий с передачей сообщений о ходе работы в progress
+    public int collectVacancies(SearchParams params, Consumer<String> progress)
             throws IOException, InterruptedException, SQLException {
 
         int collected = 0;
@@ -84,12 +92,22 @@ public class VacancyService {
                         page
                 );
 
+                if (page == 0) {
+                    progress.accept("🔎 Отправляю запрос на SuperJob...");
+                }
+
                 JsonNode response = sendRequest(url);
 
                 JsonNode objects = response.path("objects");
 
                 if (!objects.isArray() || objects.isEmpty()) {
                     break;
+                }
+
+                if (page == 0) {
+                    progress.accept("📄 На SuperJob найдено подходящих вакансий: "
+                            + response.path("total").asInt(objects.size())
+                            + ". Загружаю подробности...");
                 }
 
                 for (JsonNode item : objects) {
@@ -114,6 +132,10 @@ public class VacancyService {
                     repository.save(vacancy, params.profession());
 
                     collected++;
+
+                    if (collected % 20 == 0) {
+                        progress.accept("📥 Загружено вакансий: " + collected);
+                    }
                 }
 
                 more = response.path("more").asBoolean(false);
