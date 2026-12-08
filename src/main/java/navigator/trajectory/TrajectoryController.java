@@ -13,6 +13,7 @@ import navigator.trajectory.api.UserTarget;
 import navigator.trajectory.external.RoleCatalog;
 import navigator.trajectory.external.RoleInfo;
 import navigator.trajectory.external.SkillDictionary;
+import navigator.trajectory.external.VacancyLinkFinder;
 import navigator.trajectory.profile.SkillProfileService;
 import navigator.trajectory.role.RoleProfileService;
 import navigator.user.UserService;
@@ -37,6 +38,8 @@ public class TrajectoryController {
             6 — проектирую и оптимизирую
             """;
 
+    private static final int MAX_LINKS_PER_SKILL = 2;
+
     private final UserService users;
     private final RoleCatalog roles;
     private final RoleProfileService roleProfiles;
@@ -45,6 +48,7 @@ public class TrajectoryController {
     private final SkillDictionary dictionary;
     private final Scanner scanner;
     private final MatchConsoleView matchView;
+    private final VacancyLinkFinder vacancyLinks = new VacancyLinkFinder();
 
     public TrajectoryController(
             UserService users,
@@ -128,6 +132,18 @@ public class TrajectoryController {
         for (RoleProfileSkill skill : profile.skills()) {
             System.out.printf("%s — в %.0f%% вакансий, нужен уровень %d/6%n",
                     dictionary.nameOf(skill.skillId()), skill.weight() * 100, skill.requiredLevel());
+
+            List<VacancyLinkFinder.VacancyLink> links =
+                    vacancyLinks.find(profile.roleId(), profile.grade(), skill.skillId(), MAX_LINKS_PER_SKILL);
+
+            if (!links.isEmpty()) {
+                System.out.println("   Где встречается:");
+                for (VacancyLinkFinder.VacancyLink link : links) {
+                    System.out.println("   • " + link.title()
+                            + (link.employer().isBlank() ? "" : " — " + link.employer())
+                            + "\n     " + link.url());
+                }
+            }
         }
     }
 

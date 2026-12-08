@@ -167,13 +167,22 @@ public class CareerFlowController {
 
         SearchParams params = new SearchParams(resolveProfessionName(profession), grade);
 
-        System.out.println("⌛ Подождите, идёт сбор реальных вакансий...");
+        System.out.println();
+        System.out.println("⌛ Подождите, идёт сбор реальных вакансий с SuperJob...");
+        System.out.println("   Профессия: " + params.profession() + ", уровень: " + grade);
 
         boolean searchFailed = false;
         int collected = 0;
 
         try {
-            collected = vacancyService.collectVacancies(params);
+            collected = vacancyService.collectVacancies(
+                    params,
+                    message -> System.out.println("   " + message)
+            );
+
+            if (collected > 0) {
+                System.out.println("✅ Сбор завершён, найдено вакансий: " + collected);
+            }
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -196,11 +205,16 @@ public class CareerFlowController {
 
         int analyzed = 0;
 
+        System.out.println();
+        System.out.println("🧠 Анализирую требования вакансий, это может занять несколько минут...");
+
         try {
             VacancyAnalysisService.Summary summary =
                     analysisService.analyzeVacancies(Long.parseLong(roleId.get()), grade);
 
             analyzed = summary.success();
+
+            System.out.println("✅ Проанализировано вакансий: " + analyzed);
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -214,6 +228,7 @@ public class CareerFlowController {
 
         if (analyzed > 0) {
             try {
+                System.out.println("🔗 Объединяю похожие навыки...");
                 synonymService.aggregate();
 
             } catch (InterruptedException e) {
@@ -224,6 +239,8 @@ public class CareerFlowController {
                 System.out.println("Не удалось объединить синонимы навыков: " + e.getMessage());
             }
         }
+
+        System.out.println("📊 Формирую профиль профессии...");
 
         Optional<RoleProfile> profile = roleProfiles.rebuild(roleId.get(), grade);
 
